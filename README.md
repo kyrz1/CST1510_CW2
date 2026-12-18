@@ -1,58 +1,95 @@
-# CST1510 Coursework 2
+# CST1510 Coursework 2: Earthquake Data App
 
-This project grows across Weeks 8–10. The course lab notebooks stay in the course
-folder; only application files belong here.
+A Streamlit web app that pulls recent earthquake data from the public USGS API, stores it in a SQLite database, and lets logged-in users explore, chart and edit it. Accounts are protected with bcrypt password hashing.
 
-## Setup
+## Features
 
-From this folder, create and activate the virtual environment, then install the
-project dependencies:
+- **Data in:** `fetch_data.py` requests earthquakes (magnitude 2.5+, latest 500) from the USGS API, tidies the fields and saves `DATA/raw.csv`. Request failures and badly formatted responses are reported instead of crashing.
+- **Register and login:** passwords are hashed and salted with bcrypt. Only the hash is stored. Usernames are unique and case-insensitive.
+- **Protected pages:** Data, Dashboard and Manage only open for a logged-in user. Login state is kept in `st.session_state`, and there is a Log out button.
+- **Data page:** search any column, filter by a number column, sort in either direction.
+- **Dashboard:** metrics, a highest-average-by-category message and charts, with sidebar filters.
+- **Manage page:** add, edit and delete records.
+- **Database safety:** every query uses `?` placeholders, and column names are checked against the table before use.
 
-```powershell
-python -m venv .venv
-.venv\Scripts\activate
-python -m pip install -r requirements.txt
+## Tech stack
+
+Python 3, Streamlit, pandas, requests, bcrypt, SQLite (`sqlite3`), `unittest`.
+
+## Project structure
+
+```
+main.py              Home page: register, login, logout
+fetch_data.py        Fetch and clean USGS data, save DATA/raw.csv
+load_data.py         Load the CSV into SQLite and create the users table
+app_model/
+    db.py            Connect to the SQLite database
+    schema.py        Create the users table
+    users.py         Hashing, register, login, user CRUD
+    session.py       Login state and the page-protection check
+    records.py       Record functions and the RecordStore class
+pages/
+    1_Data.py        Search, filter and sort
+    2_Dashboard.py   Metrics and charts
+    3_Manage.py      Add, edit, delete
+tests/
+    test_project.py  16 unit tests
+DATA/
+    raw.csv          Saved API data
 ```
 
-## Week 8: fetch data
+## Installation
 
-`fetch_data.py` gets recent earthquakes from the public USGS API, tidies the
-response into a table, and saves it to `DATA/raw.csv`:
+1. Clone the repository and open the folder.
+2. Create and activate a virtual environment (Windows PowerShell):
 
-```powershell
-python fetch_data.py
-```
+   ```powershell
+   python -m venv .venv
+   .venv\Scripts\activate
+   ```
 
-The fetch step needs an internet connection. `DATA/raw.csv` is included as the
-project's data input; replace it by running the fetch script again whenever you
-want a fresh sample.
+3. Install the dependencies:
 
-## Week 9–10: users and SQLite
+   ```powershell
+   python -m pip install -r requirements.txt
+   ```
 
-Week 10 replaces the Week 9 text-file authentication with bcrypt-protected
-accounts stored in SQLite. Create the database and import the CSV (and any
-Week 9 `DATA/users.txt` file) with:
+## Running the app
 
-```powershell
-python load_data.py
-```
+1. (Optional) Fetch fresh data. This needs an internet connection. `DATA/raw.csv` is already included.
 
-The database is private at `DATA/app.db`. The loader also imports the earlier
-root-level `USERS_FILE` format, if present, without deleting or changing it.
-User registration and login are available as
-`app_model.users.register_user(conn, username, password)` and
-`app_model.users.login_user(conn, username, password)`. Both return a
-`(success, message)` tuple. `app_model.records` provides functions to load,
-search, add, update, delete, and count records.
+   ```powershell
+   python fetch_data.py
+   ```
 
-The `.gitignore` intentionally allows only project files and `DATA/raw.csv`.
-User data, the SQLite database, environments, notebooks, and other local files
-are excluded.
+2. Create the database and load the data:
 
-## Checks
+   ```powershell
+   python load_data.py
+   ```
 
-Run the unit tests without making API calls or changing the real database:
+3. Start the app:
+
+   ```powershell
+   python -m streamlit run main.py
+   ```
+
+4. Open `http://localhost:8501`, register an account (password of at least 8 characters), then log in.
+
+## Running the tests
 
 ```powershell
 python -m unittest discover -s tests -v
 ```
+
+The tests use temporary files and an in-memory database, and mock the API request, so they make no network calls and do not change the real database.
+
+## Data source
+
+[USGS Earthquake Catalog API](https://earthquake.usgs.gov/fdsnws/event/1/query), GeoJSON format. No API key is needed.
+
+## Security notes
+
+- Passwords are never stored. Only the bcrypt hash (which includes its salt) is saved.
+- The database (`DATA/app.db`) and any user files are excluded by `.gitignore`.
+- No API keys or secrets are used in this project.
